@@ -183,6 +183,69 @@ export class PacmanEnv implements GameEnvironment {
     };
   }
 
+  /** Zero-alloc BFS along real corridors returning first-step direction (0..3) from (sx,sy) toward (tx,ty) */
+  private bfsDirToward(sx: number, sy: number, tx: number, ty: number, forbidDir = -1): number {
+    const visited = this.bfsVisited;
+    const queue = this.bfsQueue;
+    const firstDir = this.bfsFirstDir;
+    visited.fill(0);
+
+    const startIdx = sy * COLS + sx;
+    visited[startIdx] = 1;
+    let head = 0;
+    let tail = 0;
+
+    for (let d = 0; d < 4; d++) {
+      if (d === forbidDir) continue;
+      const nx = sx + DIRS[d].x;
+      const ny = sy + DIRS[d].y;
+      if (!this.isWall(nx, ny)) {
+        if (nx === tx && ny === ty) return d;
+        const idx = ny * COLS + nx;
+        visited[idx] = 1;
+        firstDir[idx] = d;
+        queue[tail++] = idx;
+      }
+    }
+
+    while (head < tail) {
+      const idx = queue[head++];
+      const x = idx % COLS;
+      const y = (idx - x) / COLS;
+      for (let d = 0; d < 4; d++) {
+        const nx = x + DIRS[d].x;
+        const ny = y + DIRS[d].y;
+        if (!this.isWall(nx, ny)) {
+          if (nx === tx && ny === ty) return firstDir[idx];
+          const nIdx = ny * COLS + nx;
+          if (!visited[nIdx]) {
+            visited[nIdx] = 1;
+            firstDir[nIdx] = firstDir[idx];
+            queue[tail++] = nIdx;
+          }
+        }
+      }
+    }
+    return -1;
+  }
+
+  private checkGhostCollisions(events: Record<string, number | boolean>): void {
+    for (const g of this.ghosts) {
+      if (g.x === this.px && g.y === this.py) {
+        if (this.powerTimer > 0) {
+          this.score += 100;
+          g.x = 7;
+          g.y = 7;
+          events.ateGhost = true;
+        } else {
+          this.done = true;
+          events.died = true;
+          return;
+        }
+      }
+    }
+  }
+
   step(action: number): GameStepResult {
     if (this.done) {
       return { observation: this.getObservation(), done: true, score: this.score, events: {} };
@@ -222,14 +285,23 @@ export class PacmanEnv implements GameEnvironment {
       this.grid[this.py][this.px] = ' ';
       this.score += 50;
       this.pelletsLeft--;
-      this.powerTimer = 32;
+      this.powerTimer = 38;
       this.idleSteps = 0;
       events.atePower = true;
     }
 
-    // Move ghosts every 2nd step (gives AI fair reaction room)
-    if (this.steps % 2 === 0) {
-      for (const g of this.ghosts) {
+    // Check collisions IMMEDIATELY after Pac-Man moves so Pac-Man & ghosts can NEVER pass through each other!
+    this.checkGhostCollisions(events);
+    if (this.done) {
+      return { observation: this.getObservation(), done: true, score: this.score, events };
+    }
+
+    // Ghosts move every 2nd step normally, or every 3rd step while frightened (so Pac-Man can hunt & eat them!)
+    const ghostMoveInterval = this.powerTimer > 0 ? 3 : 2;
+    if (this.steps % ghostMoveInterval === 0) {
+      for (let gi = 0; gi < this.ghosts.length; gi++) {
+        const g = this.ghosts[gi];
+        const reverseDir = (g.dir + 2) % 4;
         const validDirs: number[] = [];
         for (let di = 0; di < 4; di++) {
           if (!this.isWall(g.x + DIRS[di].x, g.y + DIRS[di].y)) {
@@ -237,18 +309,34 @@ export class PacmanEnv implements GameEnvironment {
           }
         }
         if (validDirs.length > 0) {
-          // 55% chase/flee heuristic, 45% random valid move
-          let chosen = validDirs[Math.floor(this.rng() * validDirs.length)];
-          if (this.rng() < 0.55) {
-            let bestMetric = this.powerTimer > 0 ? -Infinity : Infinity;
-            for (const di of validDirs) {
+          // Arcade rule: avoid instant 180° back-and-forth jitter unless dead-end
+          const forwardDirs = validDirs.length > 1 ? validDirs.filter((di) => di !== reverseDir) : validDirs;
+          let chosen = forwardDirs[Math.floor(this.rng() * forwardDirs.length)];
+
+          if (this.powerTimer > 0) {
+            // Flee away from Pac-Man
+            let bestDist = -Infinity;
+            for (const di of forwardDirs) {
               const nx = g.x + DIRS[di].x;
               const ny = g.y + DIRS[di].y;
               const dist = Math.abs(nx - this.px) + Math.abs(ny - this.py);
-              if (this.powerTimer > 0 ? dist > bestMetric : dist < bestMetric) {
-                bestMetric = dist;
+              if (dist > bestDist) {
+                bestDist = dist;
                 chosen = di;
               }
+            }
+          } else {
+            // Active corridor BFS chase! Red ghost (gi=0) chases aggressively (88%), others 72%
+            const chaseProb = gi === 0 ? 0.88 : 0.72;
+            if (this.rng() < chaseProb) {
+              const bfsDir = this.bfsDirToward(
+                g.x,
+                g.y,
+                this.px,
+                this.py,
+                validDirs.length > 1 ? reverseDir : -1
+              );
+              if (bfsDir !== -1) chosen = bfsDir;
             }
           }
           g.dir = chosen;
@@ -256,21 +344,8 @@ export class PacmanEnv implements GameEnvironment {
           g.y += DIRS[chosen].y;
         }
       }
-    }
-
-    // Ghost collisions
-    for (const g of this.ghosts) {
-      if (g.x === this.px && g.y === this.py) {
-        if (this.powerTimer > 0) {
-          this.score += 100;
-          g.x = 7;
-          g.y = 7;
-          events.ateGhost = true;
-        } else {
-          this.done = true;
-          events.died = true;
-        }
-      }
+      // Check collisions again after ghosts move
+      this.checkGhostCollisions(events);
     }
 
     if (this.pelletsLeft <= 0) {

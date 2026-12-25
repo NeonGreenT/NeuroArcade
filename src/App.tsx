@@ -561,7 +561,7 @@ export default function App() {
               pacman: 9,
               billiard: 10,
               tetris: 12,
-              pong: 24,
+              pong: 48,
               pinball: 36,
             };
             const ticksPerSec = (baseTps[gameId] ?? 16) * speed;
@@ -713,7 +713,7 @@ export default function App() {
           pacman: 8,
           billiard: 10,
           tetris: 10,
-          pong: 22,
+          pong: 44,
           pinball: 34,
         };
         manualAccum += (dt / 1000) * (manualTps[gameId] ?? 12);
@@ -1918,9 +1918,13 @@ export default function App() {
                 <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-slate-800 bg-[#050811] p-2">
                   <canvas
                     ref={singleCanvasRef}
-                    width={360}
-                    height={320}
-                    className="max-h-[320px] w-full rounded-lg object-contain"
+                    width={gameId === 'pinball' ? 240 : 360}
+                    height={gameId === 'pinball' ? 460 : 320}
+                    className={
+                      gameId === 'pinball'
+                        ? 'max-h-[460px] w-auto rounded-lg object-contain'
+                        : 'max-h-[320px] w-full rounded-lg object-contain'
+                    }
                   />
                   <button
                     onClick={() => {
@@ -2089,9 +2093,13 @@ export default function App() {
               )}
               <canvas
                 ref={manualCanvasRef}
-                width={420}
-                height={360}
-                className="max-h-[380px] w-full max-w-[420px] rounded-xl border border-slate-800 bg-[#050811]"
+                width={gameId === 'pinball' ? 260 : 420}
+                height={gameId === 'pinball' ? 500 : 360}
+                className={
+                  gameId === 'pinball'
+                    ? 'max-h-[500px] w-auto rounded-xl border border-slate-800 bg-[#050811]'
+                    : 'max-h-[380px] w-full max-w-[420px] rounded-xl border border-slate-800 bg-[#050811]'
+                }
               />
               {/* Touch D-Pad Controls for Mobile / Tablet Manual Play */}
               <div className="grid grid-cols-3 gap-2 pt-1 md:hidden">

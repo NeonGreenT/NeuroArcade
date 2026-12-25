@@ -22,8 +22,8 @@ interface Bumper {
   flash: number;
 }
 
-// Aspect ratio height/width = 420/240 = 1.75 for generous vertical table playfield!
-const ASPECT = 1.75;
+// Aspect ratio height/width = 460/240 ≈ 1.92 for classic tall pinball playfield!
+const ASPECT = 460 / 240;
 
 export class PinballEnv implements GameEnvironment {
   readonly id = 'pinball' as const;
@@ -31,7 +31,7 @@ export class PinballEnv implements GameEnvironment {
   readonly inputLabels = PINBALL_INPUT_LABELS;
   readonly actionLabels = PINBALL_ACTION_LABELS;
   readonly width = 240;
-  readonly height = 420;
+  readonly height = 460;
 
   private rng = createRng(1);
   private bx = 0.5;
@@ -71,17 +71,17 @@ export class PinballEnv implements GameEnvironment {
     this.steps = 0;
     this.done = false;
     this.bumpers = [
-      { x: 0.30, y: 0.20, r: 0.072, pts: 50, flash: 0 },
-      { x: 0.70, y: 0.20, r: 0.072, pts: 50, flash: 0 },
-      { x: 0.50, y: 0.34, r: 0.082, pts: 100, flash: 0 },
-      { x: 0.24, y: 0.46, r: 0.055, pts: 30, flash: 0 },
-      { x: 0.76, y: 0.46, r: 0.055, pts: 30, flash: 0 },
+      { x: 0.30, y: 0.16, r: 0.068, pts: 50, flash: 0 },
+      { x: 0.70, y: 0.16, r: 0.068, pts: 50, flash: 0 },
+      { x: 0.50, y: 0.28, r: 0.078, pts: 100, flash: 0 },
+      { x: 0.24, y: 0.39, r: 0.052, pts: 30, flash: 0 },
+      { x: 0.76, y: 0.39, r: 0.052, pts: 30, flash: 0 },
     ];
     return { observation: this.getObservation(), done: false, score: 0, events: {} };
   }
 
   private getFlipperSegment(side: 'left' | 'right', flipVal: number) {
-    const pivotY = 0.88;
+    const pivotY = 0.90;
     const len = 0.31;
     if (side === 'left') {
       const px = 0.13;
@@ -188,8 +188,8 @@ export class PinballEnv implements GameEnvironment {
       }
 
       // Angled inlanes funneling smoothly onto the flipper pivots!
-      collideWallSegment(0.06, 0.78, 0.13, 0.88, 0.65);
-      collideWallSegment(0.94, 0.78, 0.87, 0.88, 0.65);
+      collideWallSegment(0.06, 0.81, 0.13, 0.90, 0.65);
+      collideWallSegment(0.94, 0.81, 0.87, 0.90, 0.65);
 
       // Bumpers (aspect-accurate circles!)
       for (const b of this.bumpers) {
@@ -352,17 +352,17 @@ export class PinballEnv implements GameEnvironment {
     ctx.fillStyle = '#070b16';
     ctx.fillRect(0, 0, w, h);
 
-    // Table walls & inlane gutters leading directly into the flipper pivots (0.13/0.87, 0.88)
+    // Table walls & inlane gutters leading directly into the flipper pivots (0.13/0.87, 0.90)
     ctx.strokeStyle = '#38bdf8';
     ctx.lineWidth = compact ? 1.5 : 2.5;
     ctx.beginPath();
-    ctx.moveTo(w * 0.06, h * 0.05);
-    ctx.lineTo(w * 0.94, h * 0.05);
-    ctx.lineTo(w * 0.94, h * 0.78);
-    ctx.lineTo(w * 0.87, h * 0.88);
-    ctx.moveTo(w * 0.06, h * 0.05);
-    ctx.lineTo(w * 0.06, h * 0.78);
-    ctx.lineTo(w * 0.13, h * 0.88);
+    ctx.moveTo(w * 0.06, h * 0.04);
+    ctx.lineTo(w * 0.94, h * 0.04);
+    ctx.lineTo(w * 0.94, h * 0.81);
+    ctx.lineTo(w * 0.87, h * 0.90);
+    ctx.moveTo(w * 0.06, h * 0.04);
+    ctx.lineTo(w * 0.06, h * 0.81);
+    ctx.lineTo(w * 0.13, h * 0.90);
     ctx.stroke();
 
     // Bumpers
