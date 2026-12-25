@@ -6,10 +6,10 @@ export const PINBALL_INPUT_LABELS = [
   'Ball Y',
   'Ball VX',
   'Ball VY',
-  'In Flipper-Zone',
+  'Nähe Linker Flipper',
+  'Nähe Rechter Flipper',
   'Linker Flipper',
   'Rechter Flipper',
-  'Distanz Bumper',
 ];
 
 export const PINBALL_ACTION_LABELS = ['Nichts', 'Links Flip', 'Rechts Flip', 'Beide Flip'];
@@ -21,6 +21,9 @@ interface Bumper {
   pts: number;
   flash: number;
 }
+
+// Aspect ratio height/width = 360/240 = 1.5 so circles & flipper distances match visuals!
+const ASPECT = 1.5;
 
 export class PinballEnv implements GameEnvironment {
   readonly id = 'pinball' as const;
@@ -35,8 +38,10 @@ export class PinballEnv implements GameEnvironment {
   private by = 0.2;
   private vx = 0;
   private vy = 0;
-  private leftFlip = 0;  // 0..1 animation angle
+  private leftFlip = 0; // 0..1 animation angle
   private rightFlip = 0;
+  private leftCooldown = 0;
+  private rightCooldown = 0;
   private bumpers: Bumper[] = [];
   private trail: { x: number; y: number }[] = [];
   private score = 0;
@@ -49,12 +54,14 @@ export class PinballEnv implements GameEnvironment {
   reset(seed = 1, maxSteps: number | null = null): GameStepResult {
     this.maxSteps = maxSteps;
     this.rng = createRng(seed);
-    this.bx = 0.25 + this.rng() * 0.5;
-    this.by = 0.14;
-    this.vx = (this.rng() - 0.5) * 0.025;
-    this.vy = 0.005;
+    this.bx = 0.22 + this.rng() * 0.56;
+    this.by = 0.12;
+    this.vx = (this.rng() - 0.5) * 0.022;
+    this.vy = 0.004;
     this.leftFlip = 0;
     this.rightFlip = 0;
+    this.leftCooldown = 0;
+    this.rightCooldown = 0;
     this.trail = [];
     this.score = 0;
     this.bumperHits = 0;
@@ -62,26 +69,37 @@ export class PinballEnv implements GameEnvironment {
     this.steps = 0;
     this.done = false;
     this.bumpers = [
-      { x: 0.32, y: 0.28, r: 0.075, pts: 50, flash: 0 },
-      { x: 0.68, y: 0.28, r: 0.075, pts: 50, flash: 0 },
-      { x: 0.50, y: 0.44, r: 0.085, pts: 100, flash: 0 },
-      { x: 0.24, y: 0.56, r: 0.055, pts: 30, flash: 0 },
-      { x: 0.76, y: 0.56, r: 0.055, pts: 30, flash: 0 },
+      { x: 0.30, y: 0.26, r: 0.072, pts: 50, flash: 0 },
+      { x: 0.70, y: 0.26, r: 0.072, pts: 50, flash: 0 },
+      { x: 0.50, y: 0.42, r: 0.082, pts: 100, flash: 0 },
+      { x: 0.24, y: 0.54, r: 0.055, pts: 30, flash: 0 },
+      { x: 0.76, y: 0.54, r: 0.055, pts: 30, flash: 0 },
     ];
     return { observation: this.getObservation(), done: false, score: 0, events: {} };
   }
 
-  private getFlipperSegment(side: 'left' | 'right') {
-    const pivotY = 0.87;
-    const len = 0.25;
+  private getFlipperSegment(side: 'left' | 'right', flipVal: number) {
+    const pivotY = 0.84;
+    const len = 0.31;
     if (side === 'left') {
-      const px = 0.16;
-      const angle = 0.42 - this.leftFlip * 0.88; // down (+0.42 rad) to up (-0.46 rad)
-      return { x1: px, y1: pivotY, x2: px + Math.cos(angle) * len, y2: pivotY + Math.sin(angle) * len };
+      const px = 0.14;
+      // Down (+0.34 rad) to Up (-0.50 rad)
+      const angle = 0.34 - flipVal * 0.84;
+      return {
+        x1: px,
+        y1: pivotY,
+        x2: px + Math.cos(angle) * len,
+        y2: pivotY + (Math.sin(angle) * len) / ASPECT,
+      };
     } else {
-      const px = 0.84;
-      const angle = Math.PI - 0.42 + this.rightFlip * 0.88;
-      return { x1: px, y1: pivotY, x2: px + Math.cos(angle) * len, y2: pivotY + Math.sin(angle) * len };
+      const px = 0.86;
+      const angle = Math.PI - 0.34 + flipVal * 0.84;
+      return {
+        x1: px,
+        y1: pivotY,
+        x2: px + Math.cos(angle) * len,
+        y2: pivotY + (Math.sin(angle) * len) / ASPECT,
+      };
     }
   }
 
@@ -91,15 +109,19 @@ export class PinballEnv implements GameEnvironment {
     }
 
     this.steps++;
+    if (this.leftCooldown > 0) this.leftCooldown--;
+    if (this.rightCooldown > 0) this.rightCooldown--;
+
     const wantLeft = action === 1 || action === 3 ? 1 : 0;
     const wantRight = action === 2 || action === 3 ? 1 : 0;
 
-    const prevLeft = this.leftFlip;
-    const prevRight = this.rightFlip;
-    this.leftFlip += (wantLeft - this.leftFlip) * 0.45;
-    this.rightFlip += (wantRight - this.rightFlip) * 0.45;
-    const leftSwing = this.leftFlip - prevLeft;
-    const rightSwing = this.rightFlip - prevRight;
+    const startLeft = this.leftFlip;
+    const startRight = this.rightFlip;
+    // Fast snappy rise, slightly softer drop — like real solenoids!
+    const targetLeft = startLeft + (wantLeft - startLeft) * (wantLeft > startLeft ? 0.52 : 0.35);
+    const targetRight = startRight + (wantRight - startRight) * (wantRight > startRight ? 0.52 : 0.35);
+    const leftSwing = targetLeft - startLeft;
+    const rightSwing = targetRight - startRight;
 
     const events: Record<string, number | boolean> = {
       bumperHit: false,
@@ -107,46 +129,81 @@ export class PinballEnv implements GameEnvironment {
       drained: false,
     };
 
-    // Action-repeat (2 physics frames x 3 sub-steps = cleaner flipper timing & less spam!)
     const subSteps = 6;
     const ballR = 0.028;
+
+    // Angled gutter wall segments leading seamlessly into the flipper pivots (0.06, 0.70) -> (0.14, 0.84)
+    const collideWallSegment = (x1: number, y1: number, x2: number, y2: number, restitution = 0.78) => {
+      const sx = x2 - x1;
+      const sy = (y2 - y1) * ASPECT;
+      const len2 = sx * sx + sy * sy;
+      const px = this.bx - x1;
+      const py = (this.by - y1) * ASPECT;
+      const t = Math.max(0, Math.min(1, (px * sx + py * sy) / len2));
+      const cx = x1 + t * sx;
+      const cy = y1 + (t * sy) / ASPECT;
+      const dx = this.bx - cx;
+      const dy = (this.by - cy) * ASPECT;
+      const dist = Math.hypot(dx, dy);
+      const hitR = ballR + 0.008;
+      if (dist < hitR && dist > 0.0001) {
+        const nx = dx / dist;
+        const ny = dy / dist;
+        this.bx = cx + nx * hitR;
+        this.by = cy + (ny * hitR) / ASPECT;
+        const vyScaled = this.vy * ASPECT;
+        const dot = this.vx * nx + vyScaled * ny;
+        if (dot < 0) {
+          this.vx -= (1 + restitution) * dot * nx;
+          this.vy -= ((1 + restitution) * dot * ny) / ASPECT;
+        }
+      }
+    };
+
     for (let s = 0; s < subSteps; s++) {
-      this.vy += 0.00055; // gravity
-      this.vx *= 0.998;
-      this.vy *= 0.998;
+      // Interpolate flippers across substeps so they NEVER tunnel through the ball!
+      const frac = (s + 1) / subSteps;
+      const curLeft = startLeft + leftSwing * frac;
+      const curRight = startRight + rightSwing * frac;
+
+      this.vy += 0.00042; // crisp gravity
+      this.vx *= 0.9992;
+      this.vy *= 0.9992;
       this.bx += this.vx / subSteps;
       this.by += this.vy / subSteps;
 
-      // Walls + angled lower gutters toward flippers
-      const minX = this.by > 0.72 ? 0.06 + (this.by - 0.72) * 0.45 : 0.06;
-      const maxX = 1 - minX;
-      if (this.bx < minX + ballR) {
-        this.bx = minX + ballR;
-        this.vx = Math.abs(this.vx) * 0.82;
-      } else if (this.bx > maxX - ballR) {
-        this.bx = maxX - ballR;
-        this.vx = -Math.abs(this.vx) * 0.82;
+      // Outer straight walls
+      if (this.bx < 0.06 + ballR) {
+        this.bx = 0.06 + ballR;
+        this.vx = Math.abs(this.vx) * 0.84;
+      } else if (this.bx > 0.94 - ballR) {
+        this.bx = 0.94 - ballR;
+        this.vx = -Math.abs(this.vx) * 0.84;
       }
-      if (this.by < 0.05 + ballR) {
-        this.by = 0.05 + ballR;
-        this.vy = Math.abs(this.vy) * 0.8;
+      if (this.by < 0.05 + ballR / ASPECT) {
+        this.by = 0.05 + ballR / ASPECT;
+        this.vy = Math.abs(this.vy) * 0.82;
       }
 
-      // Bumpers
+      // Angled inlanes funneling smoothly onto the flipper pivots!
+      collideWallSegment(0.06, 0.70, 0.14, 0.84, 0.65);
+      collideWallSegment(0.94, 0.70, 0.86, 0.84, 0.65);
+
+      // Bumpers (aspect-accurate circles!)
       for (const b of this.bumpers) {
         if (b.flash > 0) b.flash = Math.max(0, b.flash - 0.04);
         const dx = this.bx - b.x;
-        const dy = this.by - b.y;
+        const dy = (this.by - b.y) * ASPECT;
         const dist = Math.hypot(dx, dy);
         const minD = b.r + ballR;
         if (dist < minD && dist > 0.0001) {
           const nx = dx / dist;
           const ny = dy / dist;
           this.bx = b.x + nx * minD;
-          this.by = b.y + ny * minD;
+          this.by = b.y + (ny * minD) / ASPECT;
           const impulse = 0.036;
-          this.vx = nx * impulse + (this.rng() - 0.5) * 0.006;
-          this.vy = ny * impulse - 0.006;
+          this.vx = nx * impulse + (this.rng() - 0.5) * 0.004;
+          this.vy = (ny * impulse) / ASPECT - 0.004;
           b.flash = 1;
           this.score += b.pts;
           this.bumperHits++;
@@ -154,49 +211,63 @@ export class PinballEnv implements GameEnvironment {
         }
       }
 
-      // Flipper segment collisions
-      const checkFlipper = (side: 'left' | 'right', swing: number) => {
-        const seg = this.getFlipperSegment(side);
+      // Flipper segment collisions (aspect-accurate + substep-interpolated!)
+      const checkFlipper = (side: 'left' | 'right', flipVal: number, swing: number) => {
+        const seg = this.getFlipperSegment(side, flipVal);
         const sx = seg.x2 - seg.x1;
-        const sy = seg.y2 - seg.y1;
+        const sy = (seg.y2 - seg.y1) * ASPECT;
         const len2 = sx * sx + sy * sy;
-        const t = Math.max(0, Math.min(1, ((this.bx - seg.x1) * sx + (this.by - seg.y1) * sy) / len2));
+        const px = this.bx - seg.x1;
+        const py = (this.by - seg.y1) * ASPECT;
+        const t = Math.max(0, Math.min(1, (px * sx + py * sy) / len2));
         const cx = seg.x1 + t * sx;
-        const cy = seg.y1 + t * sy;
+        const cy = seg.y1 + (t * sy) / ASPECT;
         const dx = this.bx - cx;
-        const dy = this.by - cy;
+        const dy = (this.by - cy) * ASPECT;
         const dist = Math.hypot(dx, dy);
-        const hitR = ballR + 0.018;
+        const hitR = ballR + 0.020;
         if (dist < hitR && dist > 0.0001) {
           const nx = dx / dist;
           const ny = dy / dist;
           this.bx = cx + nx * hitR;
-          this.by = cy + ny * hitR;
-          const dot = this.vx * nx + this.vy * ny;
+          this.by = cy + (ny * hitR) / ASPECT;
+          const vyScaled = this.vy * ASPECT;
+          const dot = this.vx * nx + vyScaled * ny;
           if (dot < 0) {
-            this.vx -= 1.65 * dot * nx;
-            this.vy -= 1.65 * dot * ny;
+            this.vx -= 1.55 * dot * nx;
+            this.vy -= (1.55 * dot * ny) / ASPECT;
           }
-          if (swing > 0.04) {
-            const kick = 0.048 + t * 0.025;
+          // Active upward flip kick!
+          if (swing > 0.025) {
+            const kick = 0.044 + t * 0.024;
             this.vy = -Math.abs(kick);
-            this.vx += (side === 'left' ? 0.014 : -0.014) * (0.4 + t);
-            this.score += 15;
-            this.flipperHits++;
-            events.flipperSave = true;
+            // Aim varies cleanly with where the ball hits along the flipper blade
+            const aim = (t - 0.45) * 0.028;
+            this.vx = (side === 'left' ? 0.008 + aim : -0.008 - aim) + this.vx * 0.35;
+            const cd = side === 'left' ? this.leftCooldown : this.rightCooldown;
+            if (cd === 0) {
+              this.score += 20;
+              this.flipperHits++;
+              events.flipperSave = true;
+              if (side === 'left') this.leftCooldown = 8;
+              else this.rightCooldown = 8;
+            }
           }
         }
       };
 
-      checkFlipper('left', leftSwing);
-      checkFlipper('right', rightSwing);
+      checkFlipper('left', curLeft, leftSwing);
+      checkFlipper('right', curRight, rightSwing);
     }
 
+    this.leftFlip = targetLeft;
+    this.rightFlip = targetRight;
+
     // Clamp max velocity
-    const spd = Math.hypot(this.vx, this.vy);
-    if (spd > 0.065) {
-      this.vx = (this.vx / spd) * 0.065;
-      this.vy = (this.vy / spd) * 0.065;
+    const spd = Math.hypot(this.vx, this.vy * ASPECT);
+    if (spd > 0.078) {
+      this.vx = (this.vx / spd) * 0.078;
+      this.vy = (this.vy / spd) * 0.078;
     }
 
     this.trail.push({ x: this.bx, y: this.by });
@@ -214,20 +285,21 @@ export class PinballEnv implements GameEnvironment {
   }
 
   getObservation(): number[] {
-    let minB = 1;
-    for (const b of this.bumpers) {
-      const d = Math.hypot(this.bx - b.x, this.by - b.y);
-      if (d < minB) minB = d;
-    }
+    // Distance proximity (0..1) to left & right flipper strike zones
+    const distLeft = Math.hypot(this.bx - 0.30, (this.by - 0.85) * ASPECT);
+    const distRight = Math.hypot(this.bx - 0.70, (this.by - 0.85) * ASPECT);
+    const nearLeft = Math.max(0, 1 - distLeft / 0.42);
+    const nearRight = Math.max(0, 1 - distRight / 0.42);
+
     return [
       this.bx * 2 - 1,
       this.by * 2 - 1,
       this.vx * 20,
       this.vy * 20,
-      this.by > 0.72 ? 1 : 0,
+      nearLeft,
+      nearRight,
       this.leftFlip,
       this.rightFlip,
-      minB,
     ];
   }
 
@@ -262,17 +334,17 @@ export class PinballEnv implements GameEnvironment {
     ctx.fillStyle = '#070b16';
     ctx.fillRect(0, 0, w, h);
 
-    // Table walls & gutters
+    // Table walls & inlane gutters leading directly into the flipper pivots (0.14/0.86, 0.84)
     ctx.strokeStyle = '#38bdf8';
     ctx.lineWidth = compact ? 1.5 : 2.5;
     ctx.beginPath();
     ctx.moveTo(w * 0.06, h * 0.05);
     ctx.lineTo(w * 0.94, h * 0.05);
-    ctx.lineTo(w * 0.94, h * 0.72);
-    ctx.lineTo(w * 0.82, h * 0.98);
+    ctx.lineTo(w * 0.94, h * 0.70);
+    ctx.lineTo(w * 0.86, h * 0.84);
     ctx.moveTo(w * 0.06, h * 0.05);
-    ctx.lineTo(w * 0.06, h * 0.72);
-    ctx.lineTo(w * 0.18, h * 0.98);
+    ctx.lineTo(w * 0.06, h * 0.70);
+    ctx.lineTo(w * 0.14, h * 0.84);
     ctx.stroke();
 
     // Bumpers
@@ -281,7 +353,7 @@ export class PinballEnv implements GameEnvironment {
       ctx.shadowColor = b.flash > 0.2 ? '#fb7185' : '#8b5cf6';
       ctx.shadowBlur = compact ? 3 : 12;
       ctx.beginPath();
-      ctx.arc(b.x * w, b.y * h, b.r * Math.min(w, h), 0, Math.PI * 2);
+      ctx.arc(b.x * w, b.y * h, b.r * w, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = '#e9d5ff';
       ctx.lineWidth = 1.5;
@@ -290,18 +362,18 @@ export class PinballEnv implements GameEnvironment {
     ctx.shadowBlur = 0;
 
     // Flippers
-    const drawFlip = (side: 'left' | 'right') => {
-      const seg = this.getFlipperSegment(side);
-      ctx.strokeStyle = '#22d3ee';
+    const drawFlip = (side: 'left' | 'right', flipVal: number) => {
+      const seg = this.getFlipperSegment(side, flipVal);
+      ctx.strokeStyle = flipVal > 0.5 ? '#67e8f9' : '#22d3ee';
       ctx.lineCap = 'round';
-      ctx.lineWidth = Math.max(4, w * 0.038);
+      ctx.lineWidth = Math.max(4, w * 0.04);
       ctx.beginPath();
       ctx.moveTo(seg.x1 * w, seg.y1 * h);
       ctx.lineTo(seg.x2 * w, seg.y2 * h);
       ctx.stroke();
     };
-    drawFlip('left');
-    drawFlip('right');
+    drawFlip('left', this.leftFlip);
+    drawFlip('right', this.rightFlip);
 
     // Ball trail
     for (let i = 0; i < this.trail.length; i++) {
@@ -317,7 +389,7 @@ export class PinballEnv implements GameEnvironment {
     ctx.shadowColor = '#38bdf8';
     ctx.shadowBlur = compact ? 3 : 8;
     ctx.beginPath();
-    ctx.arc(this.bx * w, this.by * h, Math.max(3, w * 0.03), 0, Math.PI * 2);
+    ctx.arc(this.bx * w, this.by * h, Math.max(3, 0.028 * w), 0, Math.PI * 2);
     ctx.fill();
     ctx.shadowBlur = 0;
 

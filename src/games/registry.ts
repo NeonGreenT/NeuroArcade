@@ -198,17 +198,17 @@ const PINBALL_REWARD = `/**
  * reward.js — Belohnungsfunktion für Pinball
  */
 function computeReward(prevState, state, action, events) {
-  let reward = 0.06; // Ball im Spiel halten
+  let reward = 0.05; // Ball im Spiel halten
 
-  if (events.bumperHit) reward += 18;    // Bumper-Treffer!
-  if (events.flipperSave) reward += 12;  // Erfolgreicher Flipper-Schuss!
+  if (events.flipperSave) reward += 35;  // Aktiver Flipper-Save = echtes Können!
+  if (events.bumperHit) reward += 20;    // Bumper-Treffer!
 
-  // Kleiner Abzug für Dauer-Spamen beider Flipper, wenn Ball oben ist
-  if (state.ballY < 0.65 && action !== 0) {
-    reward -= 0.04;
+  // Klare Strafe für Dauer-Spamen, wenn der Ball weit oben ist
+  if (state.ballY < 0.62 && action !== 0) {
+    reward -= 0.08;
   }
 
-  if (events.drained) reward -= 15;
+  if (events.drained) reward -= 25;
   return reward;
 }
 `;
@@ -365,7 +365,25 @@ export const GAMES_REGISTRY: Record<GameId, GameMeta> = {
     actionLabels: PINBALL_ACTION_LABELS,
     controlsHint: 'A / Pfeil Links = Linker Flipper, D / Pfeil Rechts = Rechter Flipper',
     createEnv: () => new PinballEnv(),
-    ...makeBlueprints('Pinball', [[16, 'tanh'], [10, 'tanh']], [[24, 'relu'], [16, 'relu']], PINBALL_REWARD, 25),
+    defaultBlueprint: {
+      architectureJson: makeArch(
+        'Pinball — Timing-Tuned GA',
+        'ga',
+        [[12, 'tanh']],
+        64,
+        0.14,
+        0.30,
+        { eliteCount: 8, crossoverRate: 0.4, tournamentSize: 4, autoTune: true },
+        'linear'
+      ),
+      rewardCode: PINBALL_REWARD,
+      agentCode: DEFAULT_AGENT_JS,
+    },
+    dqnBlueprint: {
+      architectureJson: makeArch('Pinball — Deep Q-Network', 'dqn', [[24, 'relu'], [16, 'relu']], 25),
+      rewardCode: PINBALL_REWARD,
+      agentCode: DEFAULT_AGENT_JS,
+    },
     learningQuests: [
       {
         title: '1. Anti-Spam-Timing entdecken',
