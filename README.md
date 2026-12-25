@@ -1,60 +1,80 @@
-# 🧠 NeuroArcade — Interactive Neural Network & AI Game Lab
+# NeuroArcade
 
-**Zero-setup, 100% browser-based Neural Network Builder, Multi-Core Neuroevolution & Deep RL Lab, and Universal Tabular ML Playground.**
+An interactive neural network lab that runs completely in your browser — no Python setup, no GPU required, no backend.
 
-👉 **Live Demo (GitHub Pages):** [https://neongreent.github.io/NeuroArcade/](https://neongreent.github.io/NeuroArcade/)
-
----
-
-## ✨ What is NeuroArcade?
-
-NeuroArcade is designed to take complete beginners with **zero AI/ML background** step-by-step into building real, working neural networks — while giving engineers and power users full transparency, live code editing, multi-core speed (**> 1,000,000 steps/sec** in pure TypeScript!), and standalone code export.
-
-### 🧭 1. Guided 6-Stage AI Campaign (For Beginners)
-- **Stage 1:** Interactive Single-Neuron Playground (drag weights, bias & sensors live)
-- **Stages 2–5:** 4 hands-on **Fix-the-AI Debug Missions** (Reward Hacking, Sensor Blindness, Genetic Inbreeding, DQN Gradient Explosion)
-- **Stage 6:** Real-world transfer into the **CSV Data Lab**
-- Progressive Disclosure (**Beginner / Pro** mode) + **DE / EN** language toggle + **AI Guide 2.0** with plain-language glossary & troubleshooting cheat sheet.
-
-### 🕹️ 2. 6-Game Arcade Sandbox (Neuroevolution GA & Double DQN)
-- **Snake (16 Sensors):** Zero-alloc BFS Flood-Fill + Tail-Reachability — achieves **253/253 Perfect Board Clears** in < 60 generations and **~241 avg on unseen Test Seeds**.
-- **Pong (8 Sensors · Self-Play):** Analytical bounce-impact prediction, escalating speed up to `0.14`, and **Hall-of-Fame Self-Play** (your own champion plays the right paddle!).
-- **Tetris (13 Sensors · Raw vs. Afterstate):** Toggle live between raw key actions and an AlphaZero-style **Afterstate Value Network** evaluating all legal placements.
-- **Pac-Man (14 Sensors):** Zero-alloc BFS shortest-path pellet sensors + top-2 ghost tracking.
-- **Pinball & Billiard:** Multi-substep physics & 1-step direct cut-angle shots.
-- **Didactic `Raw vs. Engineered Sensors` Toggle:** Mask heuristic sensors in 1 click to see the real impact of Feature Engineering.
-
-### ⚡ 3. Zero-Dependency High-Throughput Engine
-- Pure TypeScript `Float32Array` MLP engine (Zero-Alloc `forwardRaw`, Adam Backprop, Double DQN with soft Polyak updates, Behavior Cloning from manual play).
-- **Multi-Core Web Worker Pool:** Dynamic Work-Stealing Queue, Zero-Copy Transferable `Float32Array`, `MessageChannel` scheduling, 25s Watchdog timeout.
-- **Self-Damping Auto-Tune & Bidirectional Auto-Topology:** Automatically cools mutation upon convergence and tests safe magnitude pruning (`−2` neurons on 3 seeds) or function-preserving **Net2Wider** growth (`+2` neurons without losing weights!).
-- **Fair Multi-Seed Evaluation (`1× | 3× | 5×`)**, **Live Population Resize** (zero reset), **Parallel HPO Meta-Optimizer** (3-way Train/Val/Holdout split), **Replay-Race**, and **IndexedDB** persistence.
-
-### 📊 4. Universal Data Lab (2D, Real CSV & External Bridge)
-- **2D Decision Boundary Sandbox:** XOR, Circle, Spiral, Linear + paint your own points & watch hidden layers bend the boundary live.
-- **Real-World CSV Tabular ML:** Upload any `.csv` (or try 3 built-in real-world datasets). Features **strict Anti-Data-Leakage** (train-only Z-score fit after 80/20 split), automatic **One-Hot Encoding** for text columns, missing-value imputation, **Input Saliency**, **Confusion Matrix + Macro F1-Score**, and a live prediction tester.
-- **External Black-Box WebSocket Bridge:** Connect any external Python script, Godot/Unity game, or hardware/PLC simulation via a Gymnasium-style WebSocket protocol (supports **Continuous `-1..+1` actions** & **Gaussian Sensor Noise σ**).
-- **Zero-Dependency Code Export:** Export any trained game or CSV model in 1 click to **JavaScript (`.js`)**, **Pure Python (`.py` with interactive CLI)**, or **C / Arduino / ESP32 Header (`.h`, < 2 KB RAM)**.
+**Try it live:** [https://neongreent.github.io/NeuroArcade/](https://neongreent.github.io/NeuroArcade/)
 
 ---
 
-## 🚀 Local Development
+## Why I built this
+
+Most machine learning tutorials either bury you in math before you ever see something move, or hand you a black-box demo where you can only hit "Play" and watch.
+
+I wanted a middle ground: a place where you can watch neural networks learn classic arcade games in real time, poke at their sensors, break and fix their reward functions, edit the actual code live without losing trained weights, and — once things click — take the exact same network engine and point it at real CSV data or an external script.
+
+Everything runs locally in your browser using plain TypeScript (`Float32Array` + Web Workers), pushing **over 1 million simulation steps per second** across CPU threads on a normal desktop.
+
+---
+
+## What's inside
+
+### 1. Guided 6-Stage Campaign
+If you've never touched AI before, start in the **Campaign** tab on the left. It hides the pro cockpit and walks through six short hands-on stages:
+1. Drag weights, bias, and inputs on a single neuron to see how it fires.
+2. Fix a Snake AI that learned to spin in circles instead of eating apples (*Reward Hacking*).
+3. Re-enable a missing velocity sensor on a Pong AI (*Feature Engineering*).
+4. Rescue a stuck population from genetic inbreeding (*Exploration vs. Exploitation*).
+5. Tame an exploding Deep Q-Network (*Learning Rate & Reward Scaling*).
+6. Train a real model on tabular CSV data and run live predictions.
+
+### 2. 6-Game Arcade Sandbox
+Switch to **Arcade Sandbox** to experiment freely with **Neuroevolution (GA)** or **Double DQN** across six games:
+
+| Game | Highlights |
+| --- | --- |
+| **Snake** | 16 sensors (including zero-alloc BFS flood-fill & tail reachability). Reaches **253/253 full board clears** in under 60 generations. |
+| **Pong** | Analytical bounce-impact prediction, high-speed rallies, and **Hall-of-Fame Self-Play** (your own champion plays the right paddle). |
+| **Tetris** | Toggle live between **Raw Actions** (individual keys) and an **Afterstate Value Network** that scores all legal piece placements. |
+| **Pac-Man** | Shortest-path BFS pellet sensors + top-2 ghost tracking. |
+| **Pinball & Billiard** | Multi-substep physics and direct cut-angle shots. |
+
+A few tools I found especially useful while experimenting:
+- **Raw vs. Engineered Sensors toggle:** Turn off the hand-crafted sensors (BFS flood-fill, impact prediction) with one click to see how much heavy lifting good inputs actually do.
+- **Live Code Workbench:** Edit `reward.js`, `architecture.json`, `sensors.js`, and `agent.js` with hot-reload (weights stay intact, with automatic undo backup).
+- **Self-damping Auto-Tune & Bidirectional Auto-Topology:** Automatically cools mutation once a run converges, and can grow (`+2` Net2Wider) or safely prune (`-2` with a 3-seed check) hidden neurons without wiping progress.
+- **Fair Multi-Seed Eval (`1× / 3× / 5×`), Replay-Race, HPO Tuner, and Behavior Cloning** from playing manually.
+
+### 3. Data Lab (2D, CSV & External Bridge)
+Once games make sense, switch to **Data Lab** in the sidebar:
+- **2D Sandbox:** Paint your own points or load XOR / Circles / Spirals and watch hidden layers bend the decision boundary live.
+- **CSV Tabular ML:** Drop in a `.csv` file (or try one of the 3 built-in datasets). Handles 80/20 train/val splitting before normalization (no data leakage), automatic One-Hot encoding for text columns, missing-value imputation, feature importance, Confusion Matrix + Macro F1-Score, and live predictions.
+- **External WebSocket Bridge:** Connect your own Python script, game engine, or hardware sim (`reset` / `step` JSON over WebSocket) with support for continuous `-1..+1` actions and sensor noise.
+- **Standalone Export:** Export any trained game or CSV model as zero-dependency **JavaScript (`.js`)**, **Python (`.py`, with interactive CLI)**, or a **C / Arduino / ESP32 header (`.h`)**.
+
+---
+
+## Intentional trade-offs
+
+This is built for **compact tabular and sensor-based networks** (tens to a few thousand parameters). It intentionally skips pixel-based CNNs, custom PyTorch-style autograd graphs, and cloud accounts/backends so that everything stays fast, private, and zero-setup in the browser.
+
+---
+
+## Running locally
 
 ```bash
+git clone https://github.com/NeonGreenT/NeuroArcade.git
+cd NeuroArcade
 npm install
 npm run dev
 ```
 
-Open [http://localhost:5173](http://localhost:5173) in your browser.
+Then open [http://localhost:5173](http://localhost:5173).
 
-### Production Build
 ```bash
-npm run build
-npm run preview
+npm run build   # production build into dist/
 ```
 
 ---
 
-## 🛠️ Tech Stack
-- **Frontend:** React 19, TypeScript, Vite 8, Tailwind CSS v4, Monaco Editor, Lucide Icons, HTML5 Canvas2D
-- **ML Engine:** 100% custom zero-dependency TypeScript (`Float32Array` + Web Workers + IndexedDB)
+## Stack
+React 19 · TypeScript · Vite 8 · Tailwind CSS v4 · Monaco Editor · HTML5 Canvas2D · Web Workers · IndexedDB

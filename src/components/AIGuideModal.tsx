@@ -166,6 +166,15 @@ export const AIGuideModal: React.FC<AIGuideModalProps> = ({
     if (open) setTab(initialTab);
   }, [open, initialTab]);
 
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+
   if (!open) return null;
 
   const tabs: { id: GuideTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
@@ -179,8 +188,14 @@ export const AIGuideModal: React.FC<AIGuideModalProps> = ({
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-      <div className="flex max-h-[88vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-cyan-500/35 bg-[#070c18] shadow-2xl shadow-cyan-950/50">
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="flex max-h-[88vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-cyan-500/35 bg-[#070c18] shadow-2xl shadow-cyan-950/50"
+      >
         {/* Header */}
         <div className="flex items-center justify-between border-b border-slate-800 bg-slate-950/80 px-5 py-3.5">
           <div>

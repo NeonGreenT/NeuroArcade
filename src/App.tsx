@@ -1011,6 +1011,36 @@ export default function App() {
             </div>
           </div>
 
+          {/* Mobile/Narrow Workspace Switcher (when left sidebar is hidden on <md screens) */}
+          <div className="flex items-center gap-1 md:hidden">
+            {(
+              [
+                { id: 'campaign' as const, label: t.navCampaign },
+                { id: 'games' as const, label: 'Sandbox' },
+                { id: 'datalab' as const, label: 'CSV' },
+              ] as const
+            ).map((nav) => (
+              <button
+                key={nav.id}
+                onClick={() => {
+                  if (nav.id !== 'games') {
+                    poolRef.current?.stop();
+                    setMultiCore(false);
+                    setRunning(false);
+                  }
+                  setWorkspaceMode(nav.id);
+                }}
+                className={`rounded-lg px-2 py-1 text-[11px] font-semibold transition ${
+                  workspaceMode === nav.id
+                    ? 'bg-cyan-500/20 text-cyan-200 ring-1 ring-cyan-500/40'
+                    : 'bg-slate-900 text-slate-400'
+                }`}
+              >
+                {nav.label}
+              </button>
+            ))}
+          </div>
+
           {/* 6-Game Selector Bar (shown in Arcade Sandbox mode) */}
           {workspaceMode === 'games' && (
             <nav className="flex flex-wrap items-center gap-1.5">
@@ -1210,7 +1240,7 @@ export default function App() {
                 <div className="flex flex-1 items-center justify-between">
                   <span>{t.navCampaign}</span>
                   <span className="rounded bg-amber-500/20 px-1.5 py-0.5 font-mono text-[10px] text-amber-300">
-                    {solvedMissions.length + completedStages.length}/6
+                    {Math.min(6, solvedMissions.length + completedStages.length)}/6
                   </span>
                 </div>
               )}
