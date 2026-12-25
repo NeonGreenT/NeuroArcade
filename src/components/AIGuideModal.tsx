@@ -23,10 +23,25 @@ const SingleNeuronDemo: React.FC = () => {
   const [w1, setW1] = useState(-1.4);
   const [w2, setW2] = useState(0.9);
   const [bias, setBias] = useState(0.1);
+  const [focus, setFocus] = useState<'x1' | 'w1' | 'x2' | 'w2' | 'b' | null>(null);
 
-  const z = x1 * w1 + x2 * w2 + bias;
+  const term1 = x1 * w1;
+  const term2 = x2 * w2;
+  const z = term1 + term2 + bias;
   const out = Math.tanh(z);
   const pct = Math.round(((out + 1) / 2) * 100);
+
+  const weightColor = (w: number) =>
+    Math.abs(w) < 0.05 ? '#64748b' : w > 0 ? '#22d3ee' : '#fb7185';
+  const weightWidth = (w: number) => 1.5 + Math.min(2, Math.abs(w)) * 2.5;
+
+  const outColor = out > 0.25 ? '#34d399' : out < -0.25 ? '#fb7185' : '#94a3b8';
+  const outFill =
+    out > 0.25
+      ? 'rgba(16, 185, 129, 0.22)'
+      : out < -0.25
+        ? 'rgba(244, 63, 94, 0.22)'
+        : 'rgba(148, 163, 184, 0.14)';
 
   return (
     <div className="rounded-xl border border-emerald-500/30 bg-emerald-950/10 p-4">
@@ -40,12 +55,288 @@ const SingleNeuronDemo: React.FC = () => {
       </div>
       <p className="mb-3 text-xs text-slate-400">
         Stell dir vor, dieses eine Neuron entscheidet: <strong className="text-white">„Soll ich geradeaus fahren?“</strong>{' '}
-        Ziehe an den Gewichten und schau, wie sich das Ergebnis sofort ändert!
+        Ziehe an den Reglern oder klicke direkt auf die Sensoren im Schaubild — Linie &amp; Neuron reagieren sofort live!
       </p>
+
+      {/* Visual Live Neuron Diagram */}
+      <div className="mb-3 overflow-hidden rounded-xl border border-slate-800/90 bg-[#050914] p-2">
+        <svg
+          viewBox="0 0 680 215"
+          className="h-auto w-full select-none"
+          role="img"
+          aria-label="Grafische Darstellung eines einzelnen Neurons mit 2 Sensoren, Gewichten, Bias und Output"
+        >
+          <defs>
+            <marker
+              id="arrow-out"
+              viewBox="0 0 10 10"
+              refX="8"
+              refY="5"
+              markerWidth="6"
+              markerHeight="6"
+              orient="auto-start-reverse"
+            >
+              <path d="M 0 1 L 10 5 L 0 9 z" fill={outColor} />
+            </marker>
+            <filter id="neuron-glow" x="-40%" y="-40%" width="180%" height="180%">
+              <feGaussianBlur stdDeviation="5" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+          </defs>
+
+          {/* Subtle column headers */}
+          <text x="95" y="16" textAnchor="middle" fill="#64748b" fontSize="10" fontFamily="monospace">
+            EINGÄNGE (SENSOREN)
+          </text>
+          <text x="235" y="16" textAnchor="middle" fill="#64748b" fontSize="10" fontFamily="monospace">
+            GEWICHTE (SYNAPSEN)
+          </text>
+          <text x="415" y="16" textAnchor="middle" fill="#64748b" fontSize="10" fontFamily="monospace">
+            NEURON (Σ → tanh)
+          </text>
+          <text x="590" y="16" textAnchor="middle" fill="#64748b" fontSize="10" fontFamily="monospace">
+            ENTSCHEIDUNG
+          </text>
+
+          {/* Connection w1: x1 -> Neuron */}
+          <line
+            x1="138"
+            y1="72"
+            x2="372"
+            y2="122"
+            stroke={weightColor(w1)}
+            strokeWidth={focus === 'w1' ? weightWidth(w1) + 2 : weightWidth(w1)}
+            strokeOpacity={x1 === 1 ? 0.95 : 0.28}
+            strokeDasharray={x1 === 0 ? '6 5' : undefined}
+            strokeLinecap="round"
+          />
+          {/* w1 label pill */}
+          <g transform="translate(240, 86)">
+            <rect
+              x="-54"
+              y="-18"
+              width="108"
+              height="34"
+              rx="8"
+              fill="#0b1222"
+              stroke={focus === 'w1' ? '#38bdf8' : weightColor(w1)}
+              strokeWidth={focus === 'w1' ? 2 : 1}
+              strokeOpacity={focus === 'w1' ? 1 : 0.7}
+            />
+            <text
+              x="0"
+              y="-3"
+              textAnchor="middle"
+              fill={weightColor(w1)}
+              fontSize="11"
+              fontWeight="bold"
+              fontFamily="monospace"
+            >
+              w₁ = {w1 >= 0 ? '+' : ''}{w1.toFixed(2)}
+            </text>
+            <text x="0" y="10" textAnchor="middle" fill="#94a3b8" fontSize="9.5" fontFamily="monospace">
+              Signal: {term1 >= 0 ? '+' : ''}{term1.toFixed(2)}
+            </text>
+          </g>
+
+          {/* Connection w2: x2 -> Neuron */}
+          <line
+            x1="138"
+            y1="168"
+            x2="372"
+            y2="132"
+            stroke={weightColor(w2)}
+            strokeWidth={focus === 'w2' ? weightWidth(w2) + 2 : weightWidth(w2)}
+            strokeOpacity={x2 === 1 ? 0.95 : 0.28}
+            strokeDasharray={x2 === 0 ? '6 5' : undefined}
+            strokeLinecap="round"
+          />
+          {/* w2 label pill */}
+          <g transform="translate(240, 162)">
+            <rect
+              x="-54"
+              y="-18"
+              width="108"
+              height="34"
+              rx="8"
+              fill="#0b1222"
+              stroke={focus === 'w2' ? '#38bdf8' : weightColor(w2)}
+              strokeWidth={focus === 'w2' ? 2 : 1}
+              strokeOpacity={focus === 'w2' ? 1 : 0.7}
+            />
+            <text
+              x="0"
+              y="-3"
+              textAnchor="middle"
+              fill={weightColor(w2)}
+              fontSize="11"
+              fontWeight="bold"
+              fontFamily="monospace"
+            >
+              w₂ = {w2 >= 0 ? '+' : ''}{w2.toFixed(2)}
+            </text>
+            <text x="0" y="10" textAnchor="middle" fill="#94a3b8" fontSize="9.5" fontFamily="monospace">
+              Signal: {term2 >= 0 ? '+' : ''}{term2.toFixed(2)}
+            </text>
+          </g>
+
+          {/* Bias node + connection from top into Neuron */}
+          <line
+            x1="415"
+            y1="56"
+            x2="415"
+            y2="84"
+            stroke="#fbbf24"
+            strokeWidth={focus === 'b' ? weightWidth(bias) + 2 : Math.max(1.5, weightWidth(bias) * 0.8)}
+            strokeOpacity={Math.abs(bias) < 0.05 ? 0.35 : 0.9}
+            strokeLinecap="round"
+          />
+          <g transform="translate(415, 42)">
+            <rect
+              x="-48"
+              y="-14"
+              width="96"
+              height="26"
+              rx="13"
+              fill="rgba(251, 191, 36, 0.14)"
+              stroke="#fbbf24"
+              strokeWidth={focus === 'b' ? 2.2 : 1.2}
+            />
+            <text
+              x="0"
+              y="3"
+              textAnchor="middle"
+              fill="#fde68a"
+              fontSize="11"
+              fontWeight="bold"
+              fontFamily="monospace"
+            >
+              Bias {bias >= 0 ? '+' : ''}{bias.toFixed(2)}
+            </text>
+          </g>
+
+          {/* Output arrow: Neuron -> Output node */}
+          <line
+            x1="460"
+            y1="127"
+            x2="530"
+            y2="127"
+            stroke={outColor}
+            strokeWidth={2.5 + Math.abs(out) * 3}
+            markerEnd="url(#arrow-out)"
+          />
+
+          {/* Input Node x1 (clickable!) */}
+          <g
+            transform="translate(95, 72)"
+            onClick={() => setX1((v) => (v === 1 ? 0 : 1))}
+            className="cursor-pointer"
+          >
+            <circle
+              r="30"
+              fill={x1 === 1 ? 'rgba(244, 63, 94, 0.22)' : 'rgba(30, 41, 59, 0.75)'}
+              stroke={focus === 'x1' ? '#38bdf8' : x1 === 1 ? '#fb7185' : '#475569'}
+              strokeWidth={focus === 'x1' ? 3 : 2}
+            />
+            <text x="0" y="-4" textAnchor="middle" fill="#f8fafc" fontSize="13" fontWeight="bold" fontFamily="monospace">
+              x₁ = {x1}
+            </text>
+            <text x="0" y="11" textAnchor="middle" fill={x1 === 1 ? '#fda4af' : '#94a3b8'} fontSize="9.5">
+              Gefahr
+            </text>
+            <text x="0" y="44" textAnchor="middle" fill="#64748b" fontSize="9">
+              (klicken: 0/1)
+            </text>
+          </g>
+
+          {/* Input Node x2 (clickable!) */}
+          <g
+            transform="translate(95, 168)"
+            onClick={() => setX2((v) => (v === 1 ? 0 : 1))}
+            className="cursor-pointer"
+          >
+            <circle
+              r="30"
+              fill={x2 === 1 ? 'rgba(16, 185, 129, 0.22)' : 'rgba(30, 41, 59, 0.75)'}
+              stroke={focus === 'x2' ? '#38bdf8' : x2 === 1 ? '#34d399' : '#475569'}
+              strokeWidth={focus === 'x2' ? 3 : 2}
+            />
+            <text x="0" y="-4" textAnchor="middle" fill="#f8fafc" fontSize="13" fontWeight="bold" fontFamily="monospace">
+              x₂ = {x2}
+            </text>
+            <text x="0" y="11" textAnchor="middle" fill={x2 === 1 ? '#6ee7b7' : '#94a3b8'} fontSize="9.5">
+              Apfel
+            </text>
+          </g>
+
+          {/* Central Neuron (Sum + tanh activation) */}
+          <g transform="translate(415, 127)">
+            <circle
+              r="43"
+              fill={outFill}
+              stroke={outColor}
+              strokeWidth="2.5"
+              filter="url(#neuron-glow)"
+            />
+            <line x1="-26" y1="2" x2="26" y2="2" stroke="#334155" strokeWidth="1" />
+            <text x="0" y="-12" textAnchor="middle" fill="#94a3b8" fontSize="9.5" fontFamily="monospace">
+              Σ (Summe)
+            </text>
+            <text x="0" y="-1" textAnchor="middle" fill="#67e8f9" fontSize="12" fontWeight="bold" fontFamily="monospace">
+              z = {z >= 0 ? '+' : ''}{z.toFixed(2)}
+            </text>
+            <text x="0" y="17" textAnchor="middle" fill="#e2e8f0" fontSize="10.5" fontFamily="monospace">
+              tanh(z)
+            </text>
+          </g>
+
+          {/* Output Decision Node */}
+          <g transform="translate(590, 127)">
+            <rect
+              x="-54"
+              y="-34"
+              width="108"
+              height="68"
+              rx="14"
+              fill={outFill}
+              stroke={outColor}
+              strokeWidth="2"
+            />
+            <text x="0" y="-10" textAnchor="middle" fill={outColor} fontSize="15" fontWeight="bold" fontFamily="monospace">
+              {out >= 0 ? '+' : ''}{out.toFixed(2)}
+            </text>
+            <text x="0" y="8" textAnchor="middle" fill="#f8fafc" fontSize="10.5" fontWeight="bold">
+              {out > 0.25 ? 'Geradeaus!' : out < -0.25 ? 'Ausweichen!' : 'Unentschl.'}
+            </text>
+            <text x="0" y="23" textAnchor="middle" fill="#94a3b8" fontSize="9" fontFamily="monospace">
+              Bereich −1…+1
+            </text>
+          </g>
+        </svg>
+        <div className="mt-1 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[10px] text-slate-400">
+          <span>
+            <span className="inline-block h-2 w-2 rounded-full bg-cyan-400 align-middle" /> Positives Gewicht (verstärkt)
+          </span>
+          <span>
+            <span className="inline-block h-2 w-2 rounded-full bg-rose-400 align-middle" /> Negatives Gewicht (bremst)
+          </span>
+          <span>
+            <span className="inline-block h-2 w-2 rounded-full bg-amber-400 align-middle" /> Bias (Grundstimmung)
+          </span>
+          <span>Gestrichelt = Sensor ist 0 (kein Signal)</span>
+        </div>
+      </div>
 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <div className="space-y-2 text-xs">
-          <div className="flex items-center justify-between gap-2 rounded-lg bg-slate-950/70 px-2.5 py-1.5">
+          <div
+            onMouseEnter={() => setFocus('x1')}
+            onMouseLeave={() => setFocus(null)}
+            className="flex items-center justify-between gap-2 rounded-lg bg-slate-950/70 px-2.5 py-1.5"
+          >
             <span className="text-slate-300">Sensor x₁ (Gefahr voraus)</span>
             <button
               onClick={() => setX1((v) => (v === 1 ? 0 : 1))}
@@ -56,7 +347,11 @@ const SingleNeuronDemo: React.FC = () => {
               {x1 === 1 ? '1 (JA!)' : '0 (Frei)'}
             </button>
           </div>
-          <label className="block rounded-lg bg-slate-950/70 px-2.5 py-1.5">
+          <label
+            onMouseEnter={() => setFocus('w1')}
+            onMouseLeave={() => setFocus(null)}
+            className="block rounded-lg bg-slate-950/70 px-2.5 py-1.5"
+          >
             <div className="mb-1 flex justify-between font-mono text-[11px]">
               <span className="text-cyan-300">Gewicht w₁ (auf Gefahr)</span>
               <span className={w1 < 0 ? 'text-rose-300' : 'text-cyan-300'}>{w1.toFixed(2)}</span>
@@ -67,11 +362,17 @@ const SingleNeuronDemo: React.FC = () => {
               max={2}
               step={0.1}
               value={w1}
+              onFocus={() => setFocus('w1')}
+              onBlur={() => setFocus(null)}
               onChange={(e) => setW1(Number(e.target.value))}
               className="w-full accent-cyan-400"
             />
           </label>
-          <div className="flex items-center justify-between gap-2 rounded-lg bg-slate-950/70 px-2.5 py-1.5">
+          <div
+            onMouseEnter={() => setFocus('x2')}
+            onMouseLeave={() => setFocus(null)}
+            className="flex items-center justify-between gap-2 rounded-lg bg-slate-950/70 px-2.5 py-1.5"
+          >
             <span className="text-slate-300">Sensor x₂ (Apfel voraus)</span>
             <button
               onClick={() => setX2((v) => (v === 1 ? 0 : 1))}
@@ -82,7 +383,11 @@ const SingleNeuronDemo: React.FC = () => {
               {x2 === 1 ? '1 (JA!)' : '0 (Nein)'}
             </button>
           </div>
-          <label className="block rounded-lg bg-slate-950/70 px-2.5 py-1.5">
+          <label
+            onMouseEnter={() => setFocus('w2')}
+            onMouseLeave={() => setFocus(null)}
+            className="block rounded-lg bg-slate-950/70 px-2.5 py-1.5"
+          >
             <div className="mb-1 flex justify-between font-mono text-[11px]">
               <span className="text-cyan-300">Gewicht w₂ (auf Apfel)</span>
               <span className={w2 < 0 ? 'text-rose-300' : 'text-cyan-300'}>{w2.toFixed(2)}</span>
@@ -93,11 +398,17 @@ const SingleNeuronDemo: React.FC = () => {
               max={2}
               step={0.1}
               value={w2}
+              onFocus={() => setFocus('w2')}
+              onBlur={() => setFocus(null)}
               onChange={(e) => setW2(Number(e.target.value))}
               className="w-full accent-cyan-400"
             />
           </label>
-          <label className="block rounded-lg bg-slate-950/70 px-2.5 py-1.5">
+          <label
+            onMouseEnter={() => setFocus('b')}
+            onMouseLeave={() => setFocus(null)}
+            className="block rounded-lg bg-slate-950/70 px-2.5 py-1.5"
+          >
             <div className="mb-1 flex justify-between font-mono text-[11px]">
               <span className="text-amber-300">Bias b (Grundstimmung)</span>
               <span className="text-amber-300">{bias.toFixed(2)}</span>
@@ -108,6 +419,8 @@ const SingleNeuronDemo: React.FC = () => {
               max={2}
               step={0.1}
               value={bias}
+              onFocus={() => setFocus('b')}
+              onBlur={() => setFocus(null)}
               onChange={(e) => setBias(Number(e.target.value))}
               className="w-full accent-amber-400"
             />
