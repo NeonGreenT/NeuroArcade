@@ -22,8 +22,8 @@ interface Bumper {
   flash: number;
 }
 
-// Aspect ratio height/width = 360/240 = 1.5 so circles & flipper distances match visuals!
-const ASPECT = 1.5;
+// Aspect ratio height/width = 420/240 = 1.75 for generous vertical table playfield!
+const ASPECT = 1.75;
 
 export class PinballEnv implements GameEnvironment {
   readonly id = 'pinball' as const;
@@ -31,7 +31,7 @@ export class PinballEnv implements GameEnvironment {
   readonly inputLabels = PINBALL_INPUT_LABELS;
   readonly actionLabels = PINBALL_ACTION_LABELS;
   readonly width = 240;
-  readonly height = 360;
+  readonly height = 420;
 
   private rng = createRng(1);
   private bx = 0.5;
@@ -42,6 +42,7 @@ export class PinballEnv implements GameEnvironment {
   private rightFlip = 0;
   private leftCooldown = 0;
   private rightCooldown = 0;
+  private stuckTicks = 0;
   private bumpers: Bumper[] = [];
   private trail: { x: number; y: number }[] = [];
   private score = 0;
@@ -62,6 +63,7 @@ export class PinballEnv implements GameEnvironment {
     this.rightFlip = 0;
     this.leftCooldown = 0;
     this.rightCooldown = 0;
+    this.stuckTicks = 0;
     this.trail = [];
     this.score = 0;
     this.bumperHits = 0;
@@ -69,22 +71,22 @@ export class PinballEnv implements GameEnvironment {
     this.steps = 0;
     this.done = false;
     this.bumpers = [
-      { x: 0.30, y: 0.26, r: 0.072, pts: 50, flash: 0 },
-      { x: 0.70, y: 0.26, r: 0.072, pts: 50, flash: 0 },
-      { x: 0.50, y: 0.42, r: 0.082, pts: 100, flash: 0 },
-      { x: 0.24, y: 0.54, r: 0.055, pts: 30, flash: 0 },
-      { x: 0.76, y: 0.54, r: 0.055, pts: 30, flash: 0 },
+      { x: 0.30, y: 0.20, r: 0.072, pts: 50, flash: 0 },
+      { x: 0.70, y: 0.20, r: 0.072, pts: 50, flash: 0 },
+      { x: 0.50, y: 0.34, r: 0.082, pts: 100, flash: 0 },
+      { x: 0.24, y: 0.46, r: 0.055, pts: 30, flash: 0 },
+      { x: 0.76, y: 0.46, r: 0.055, pts: 30, flash: 0 },
     ];
     return { observation: this.getObservation(), done: false, score: 0, events: {} };
   }
 
   private getFlipperSegment(side: 'left' | 'right', flipVal: number) {
-    const pivotY = 0.84;
+    const pivotY = 0.88;
     const len = 0.31;
     if (side === 'left') {
-      const px = 0.14;
-      // Down (+0.34 rad) to Up (-0.50 rad)
-      const angle = 0.34 - flipVal * 0.84;
+      const px = 0.13;
+      // Down (+0.34 rad) to Up (-0.46 rad)
+      const angle = 0.34 - flipVal * 0.80;
       return {
         x1: px,
         y1: pivotY,
@@ -92,8 +94,8 @@ export class PinballEnv implements GameEnvironment {
         y2: pivotY + (Math.sin(angle) * len) / ASPECT,
       };
     } else {
-      const px = 0.86;
-      const angle = Math.PI - 0.34 + flipVal * 0.84;
+      const px = 0.87;
+      const angle = Math.PI - 0.34 + flipVal * 0.80;
       return {
         x1: px,
         y1: pivotY,
@@ -186,8 +188,8 @@ export class PinballEnv implements GameEnvironment {
       }
 
       // Angled inlanes funneling smoothly onto the flipper pivots!
-      collideWallSegment(0.06, 0.70, 0.14, 0.84, 0.65);
-      collideWallSegment(0.94, 0.70, 0.86, 0.84, 0.65);
+      collideWallSegment(0.06, 0.78, 0.13, 0.88, 0.65);
+      collideWallSegment(0.94, 0.78, 0.87, 0.88, 0.65);
 
       // Bumpers (aspect-accurate circles!)
       for (const b of this.bumpers) {
@@ -237,6 +239,11 @@ export class PinballEnv implements GameEnvironment {
             this.vx -= 1.55 * dot * nx;
             this.vy -= (1.55 * dot * ny) / ASPECT;
           }
+          // Prevent wedging in the pivot V-notch: gently roll ball toward the blade tip!
+          if (t < 0.22) {
+            this.vx += side === 'left' ? 0.0025 : -0.0025;
+            if (flipVal > 0.4) this.vy -= 0.002;
+          }
           // Active upward flip kick!
           if (swing > 0.025) {
             const kick = 0.044 + t * 0.024;
@@ -263,11 +270,22 @@ export class PinballEnv implements GameEnvironment {
     this.leftFlip = targetLeft;
     this.rightFlip = targetRight;
 
-    // Clamp max velocity
+    // Clamp max velocity + anti-stuck guard so ball never wedges on a flipper/wall
     const spd = Math.hypot(this.vx, this.vy * ASPECT);
     if (spd > 0.078) {
       this.vx = (this.vx / spd) * 0.078;
       this.vy = (this.vy / spd) * 0.078;
+    }
+    if (spd < 0.0035) {
+      this.stuckTicks++;
+      if (this.stuckTicks > 18) {
+        // Gentle roll toward center & slightly up/free
+        this.vx += this.bx < 0.5 ? 0.008 : -0.008;
+        this.vy -= 0.006;
+        this.stuckTicks = 0;
+      }
+    } else {
+      this.stuckTicks = 0;
     }
 
     this.trail.push({ x: this.bx, y: this.by });
@@ -286,10 +304,10 @@ export class PinballEnv implements GameEnvironment {
 
   getObservation(): number[] {
     // Distance proximity (0..1) to left & right flipper strike zones
-    const distLeft = Math.hypot(this.bx - 0.30, (this.by - 0.85) * ASPECT);
-    const distRight = Math.hypot(this.bx - 0.70, (this.by - 0.85) * ASPECT);
-    const nearLeft = Math.max(0, 1 - distLeft / 0.42);
-    const nearRight = Math.max(0, 1 - distRight / 0.42);
+    const distLeft = Math.hypot(this.bx - 0.29, (this.by - 0.89) * ASPECT);
+    const distRight = Math.hypot(this.bx - 0.71, (this.by - 0.89) * ASPECT);
+    const nearLeft = Math.max(0, 1 - distLeft / 0.44);
+    const nearRight = Math.max(0, 1 - distRight / 0.44);
 
     return [
       this.bx * 2 - 1,
@@ -334,17 +352,17 @@ export class PinballEnv implements GameEnvironment {
     ctx.fillStyle = '#070b16';
     ctx.fillRect(0, 0, w, h);
 
-    // Table walls & inlane gutters leading directly into the flipper pivots (0.14/0.86, 0.84)
+    // Table walls & inlane gutters leading directly into the flipper pivots (0.13/0.87, 0.88)
     ctx.strokeStyle = '#38bdf8';
     ctx.lineWidth = compact ? 1.5 : 2.5;
     ctx.beginPath();
     ctx.moveTo(w * 0.06, h * 0.05);
     ctx.lineTo(w * 0.94, h * 0.05);
-    ctx.lineTo(w * 0.94, h * 0.70);
-    ctx.lineTo(w * 0.86, h * 0.84);
+    ctx.lineTo(w * 0.94, h * 0.78);
+    ctx.lineTo(w * 0.87, h * 0.88);
     ctx.moveTo(w * 0.06, h * 0.05);
-    ctx.lineTo(w * 0.06, h * 0.70);
-    ctx.lineTo(w * 0.14, h * 0.84);
+    ctx.lineTo(w * 0.06, h * 0.78);
+    ctx.lineTo(w * 0.13, h * 0.88);
     ctx.stroke();
 
     // Bumpers

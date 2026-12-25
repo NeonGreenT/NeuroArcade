@@ -14,8 +14,8 @@ export const BILLIARD_INPUT_LABELS = [
 ];
 
 export const BILLIARD_ACTION_LABELS = [
-  'Zielen (Winkel −18°)',
-  'Zielen (Winkel +18°)',
+  'Zielen (Winkel −10°)',
+  'Zielen (Winkel +10°)',
   'Stoß (Mittel)',
   'Stoß (Stark)',
   'Direktstoß (Links-Schnitt)',
@@ -220,11 +220,14 @@ export class BilliardEnv implements GameEnvironment {
     };
 
     if (!this.moving) {
-      this.stepsSinceShot++;
+      // action === -1 is Manual-Play Idle (don't rotate or burn shots/timeout while aiming!)
+      if (action >= 0) {
+        this.stepsSinceShot++;
+      }
       if (action === 0) {
-        this.aimAngle -= 0.31;
+        this.aimAngle -= 0.175;
       } else if (action === 1) {
-        this.aimAngle += 0.31;
+        this.aimAngle += 0.175;
       } else if (action === 2 || action === 3) {
         const power = action === 2 ? 0.036 : 0.058;
         const cue = this.balls[0];
@@ -338,7 +341,7 @@ export class BilliardEnv implements GameEnvironment {
     if (pressed.has('ArrowRight') || pressed.has('d')) return 1;
     if (lastKey === ' ' || lastKey === 'Enter') return 3;
     if (lastKey === 'ArrowUp' || lastKey === 'w') return 2;
-    return 0;
+    return -1; // Idle: keep aim steady when no key is pressed!
   }
 
   render(ctx: CanvasRenderingContext2D, w: number, h: number, compact = false): void {

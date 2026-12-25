@@ -555,7 +555,16 @@ export default function App() {
               engine.tick(12);
             }
           } else {
-            const ticksPerSec = 18 * speed;
+            // Game-tuned 1x base speed so Snake/Pac-Man/Billiard feel readable and Pinball feels crisp!
+            const baseTps: Record<GameId, number> = {
+              snake: 9,
+              pacman: 9,
+              billiard: 10,
+              tetris: 12,
+              pong: 24,
+              pinball: 36,
+            };
+            const ticksPerSec = (baseTps[gameId] ?? 16) * speed;
             stepAccum += (dt / 1000) * ticksPerSec;
             const maxPerFrame = speed >= 100 ? 600 : 120;
             const nTicks = Math.min(maxPerFrame, Math.floor(stepAccum));
@@ -699,7 +708,15 @@ export default function App() {
 
       // Manual Play loop (also records human demonstrations for Imitation Learning / BC!)
       if (viewMode === 'manual' && manualEnvRef.current && manualCanvasRef.current) {
-        manualAccum += (dt / 1000) * 14;
+        const manualTps: Record<GameId, number> = {
+          snake: 8,
+          pacman: 8,
+          billiard: 10,
+          tetris: 10,
+          pong: 22,
+          pinball: 34,
+        };
+        manualAccum += (dt / 1000) * (manualTps[gameId] ?? 12);
         if (manualAccum >= 1) {
           manualAccum -= 1;
           const mEnv = manualEnvRef.current;
@@ -708,7 +725,7 @@ export default function App() {
             const act = mEnv.mapKeyToAction?.(pressedKeysRef.current, lastKeyRef.current) ?? 0;
             lastKeyRef.current = null;
             mEnv.step(act);
-            if (demoSamplesRef.current.length < 2500) {
+            if (act >= 0 && demoSamplesRef.current.length < 2500) {
               demoSamplesRef.current.push({ obs: preObs, action: act });
               if (demoSamplesRef.current.length % 5 === 0) {
                 setDemoCount(demoSamplesRef.current.length);
