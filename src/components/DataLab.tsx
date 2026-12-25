@@ -866,7 +866,7 @@ export const DataLab: React.FC<DataLabProps> = ({ onCompleteCsvTask, lang = 'de'
                 width={480}
                 height={360}
                 onClick={handleCanvasClick}
-                className="w-full cursor-crosshair rounded-lg border border-slate-800/80"
+                className="w-full cursor-crosshair touch-none rounded-lg border border-slate-800/80"
               />
             </div>
 

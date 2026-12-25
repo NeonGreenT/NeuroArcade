@@ -991,7 +991,7 @@ export default function App() {
   const leadSlot = engine?.slots[focusedSlot ?? leadIdx];
 
   return (
-    <div className="bg-cyber-grid min-h-screen text-slate-100">
+    <div className="bg-cyber-grid min-h-screen overflow-x-hidden pb-16 text-slate-100 md:pb-0">
       {/* Top Cyber-Lab Header */}
       <header className="sticky top-0 z-20 border-b border-slate-800/80 bg-[#060913]/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-[1680px] flex-wrap items-center justify-between gap-3 px-4 py-2.5">
@@ -1007,50 +1007,20 @@ export default function App() {
                   NN BUILDER LAB
                 </span>
               </div>
-              <p className="text-[11px] text-slate-400">{t.subtitle}</p>
+              <p className="hidden text-[11px] text-slate-400 sm:block">{t.subtitle}</p>
             </div>
           </div>
 
-          {/* Mobile/Narrow Workspace Switcher (when left sidebar is hidden on <md screens) */}
-          <div className="flex items-center gap-1 md:hidden">
-            {(
-              [
-                { id: 'campaign' as const, label: t.navCampaign },
-                { id: 'games' as const, label: 'Sandbox' },
-                { id: 'datalab' as const, label: 'CSV' },
-              ] as const
-            ).map((nav) => (
-              <button
-                key={nav.id}
-                onClick={() => {
-                  if (nav.id !== 'games') {
-                    poolRef.current?.stop();
-                    setMultiCore(false);
-                    setRunning(false);
-                  }
-                  setWorkspaceMode(nav.id);
-                }}
-                className={`rounded-lg px-2 py-1 text-[11px] font-semibold transition ${
-                  workspaceMode === nav.id
-                    ? 'bg-cyan-500/20 text-cyan-200 ring-1 ring-cyan-500/40'
-                    : 'bg-slate-900 text-slate-400'
-                }`}
-              >
-                {nav.label}
-              </button>
-            ))}
-          </div>
-
-          {/* 6-Game Selector Bar (shown in Arcade Sandbox mode) */}
+          {/* 6-Game Selector Bar (shown in Arcade Sandbox mode, horizontally scrollable on mobile) */}
           {workspaceMode === 'games' && (
-            <nav className="flex flex-wrap items-center gap-1.5">
+            <nav className="flex max-w-full flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0">
               {GAME_LIST.map((g) => {
                 const active = g.id === gameId;
                 return (
                   <button
                     key={g.id}
                     onClick={() => setGameId(g.id)}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                    className={`shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium transition ${
                       active
                         ? 'bg-slate-800 text-white shadow ring-1 ring-cyan-400/60'
                         : 'bg-slate-900/70 text-slate-400 hover:bg-slate-800/70 hover:text-slate-200'
@@ -2104,8 +2074,75 @@ export default function App() {
                 ref={manualCanvasRef}
                 width={420}
                 height={360}
-                className="max-h-[380px] rounded-xl border border-slate-800 bg-[#050811]"
+                className="max-h-[380px] w-full max-w-[420px] rounded-xl border border-slate-800 bg-[#050811]"
               />
+              {/* Touch D-Pad Controls for Mobile / Tablet Manual Play */}
+              <div className="grid grid-cols-3 gap-2 pt-1 md:hidden">
+                <div />
+                <button
+                  onTouchStart={(e) => {
+                    e.preventDefault();
+                    pressedKeysRef.current.add('ArrowUp');
+                    lastKeyRef.current = 'ArrowUp';
+                  }}
+                  onTouchEnd={() => pressedKeysRef.current.delete('ArrowUp')}
+                  onClick={() => { lastKeyRef.current = 'ArrowUp'; }}
+                  className="flex h-12 w-14 items-center justify-center rounded-xl border border-slate-700 bg-slate-900 text-lg text-cyan-300 active:bg-cyan-500/25"
+                >
+                  ▲
+                </button>
+                <div />
+                <button
+                  onTouchStart={(e) => {
+                    e.preventDefault();
+                    pressedKeysRef.current.add('ArrowLeft');
+                    lastKeyRef.current = 'ArrowLeft';
+                  }}
+                  onTouchEnd={() => pressedKeysRef.current.delete('ArrowLeft')}
+                  onClick={() => { lastKeyRef.current = 'ArrowLeft'; }}
+                  className="flex h-12 w-14 items-center justify-center rounded-xl border border-slate-700 bg-slate-900 text-lg text-cyan-300 active:bg-cyan-500/25"
+                >
+                  ◀
+                </button>
+                <button
+                  onTouchStart={(e) => {
+                    e.preventDefault();
+                    pressedKeysRef.current.add(' ');
+                    lastKeyRef.current = ' ';
+                  }}
+                  onTouchEnd={() => pressedKeysRef.current.delete(' ')}
+                  onClick={() => { lastKeyRef.current = ' '; }}
+                  className="flex h-12 w-14 items-center justify-center rounded-xl border border-emerald-500/40 bg-emerald-500/15 font-mono text-[11px] font-bold text-emerald-300 active:bg-emerald-500/30"
+                >
+                  ACT
+                </button>
+                <button
+                  onTouchStart={(e) => {
+                    e.preventDefault();
+                    pressedKeysRef.current.add('ArrowRight');
+                    lastKeyRef.current = 'ArrowRight';
+                  }}
+                  onTouchEnd={() => pressedKeysRef.current.delete('ArrowRight')}
+                  onClick={() => { lastKeyRef.current = 'ArrowRight'; }}
+                  className="flex h-12 w-14 items-center justify-center rounded-xl border border-slate-700 bg-slate-900 text-lg text-cyan-300 active:bg-cyan-500/25"
+                >
+                  ▶
+                </button>
+                <div />
+                <button
+                  onTouchStart={(e) => {
+                    e.preventDefault();
+                    pressedKeysRef.current.add('ArrowDown');
+                    lastKeyRef.current = 'ArrowDown';
+                  }}
+                  onTouchEnd={() => pressedKeysRef.current.delete('ArrowDown')}
+                  onClick={() => { lastKeyRef.current = 'ArrowDown'; }}
+                  className="flex h-12 w-14 items-center justify-center rounded-xl border border-slate-700 bg-slate-900 text-lg text-cyan-300 active:bg-cyan-500/25"
+                >
+                  ▼
+                </button>
+                <div />
+              </div>
             </div>
           )}
 
@@ -2388,6 +2425,57 @@ export default function App() {
           )}
         </div>
       </div>
+
+      {/* Mobile Bottom Navigation Bar (one-thumb friendly on smartphones!) */}
+      <nav className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-around border-t border-slate-800/90 bg-[#060913]/95 px-2 py-1.5 backdrop-blur-md md:hidden">
+        <button
+          onClick={() => {
+            poolRef.current?.stop();
+            setMultiCore(false);
+            setRunning(false);
+            setWorkspaceMode('campaign');
+          }}
+          className={`flex flex-col items-center gap-0.5 rounded-lg px-3 py-1 text-[10.5px] font-semibold ${
+            workspaceMode === 'campaign' ? 'text-amber-300' : 'text-slate-400'
+          }`}
+        >
+          <Compass className="h-4 w-4" />
+          <span>{t.navCampaign}</span>
+        </button>
+        <button
+          onClick={() => setWorkspaceMode('games')}
+          className={`flex flex-col items-center gap-0.5 rounded-lg px-3 py-1 text-[10.5px] font-semibold ${
+            workspaceMode === 'games' ? 'text-cyan-300' : 'text-slate-400'
+          }`}
+        >
+          <Gamepad2 className="h-4 w-4" />
+          <span>Sandbox</span>
+        </button>
+        <button
+          onClick={() => {
+            poolRef.current?.stop();
+            setMultiCore(false);
+            setRunning(false);
+            setWorkspaceMode('datalab');
+          }}
+          className={`flex flex-col items-center gap-0.5 rounded-lg px-3 py-1 text-[10.5px] font-semibold ${
+            workspaceMode === 'datalab' ? 'text-emerald-300' : 'text-slate-400'
+          }`}
+        >
+          <Database className="h-4 w-4" />
+          <span>Data-Lab</span>
+        </button>
+        <button
+          onClick={() => {
+            setGuideTab('basics');
+            setGuideOpen(true);
+          }}
+          className="flex flex-col items-center gap-0.5 rounded-lg px-3 py-1 text-[10.5px] font-semibold text-slate-400"
+        >
+          <GraduationCap className="h-4 w-4 text-violet-400" />
+          <span>Guide</span>
+        </button>
+      </nav>
 
       <AIGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} initialTab={guideTab} />
       {/* Keep hudTick referenced so linter knows it's intentional */}
