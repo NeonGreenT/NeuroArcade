@@ -32,6 +32,7 @@ import {
   PanelLeftOpen,
 } from 'lucide-react';
 import { generateStandaloneCode, ExportLang, triggerFileDownload } from './ai/codeExport';
+import { localizeBlueprintFiles } from './games/codeTemplates';
 import { idbGet, idbSet } from './ai/storage';
 import { parseArchitecture } from './ai/sandbox';
 import { TrainingEngine } from './ai/trainer';
@@ -1083,7 +1084,20 @@ export default function App() {
             </div>
 
             <button
-              onClick={() => setLang((l) => (l === 'de' ? 'en' : 'de'))}
+              onClick={() => {
+                const nextLang = lang === 'de' ? 'en' : 'de';
+                setLang(nextLang);
+                setFiles((prev) =>
+                  localizeBlueprintFiles(
+                    prev,
+                    game.defaultBlueprint.rewardCode,
+                    gameId,
+                    game.name,
+                    game.inputLabels,
+                    nextLang
+                  )
+                );
+              }}
               title="Sprache umschalten / Switch Language (DE / EN)"
               className="flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-900 px-2 py-1.5 font-mono text-[11px] font-semibold text-slate-300 hover:border-cyan-500/40 hover:text-cyan-300"
             >
@@ -2422,6 +2436,7 @@ export default function App() {
                 files={files}
                 gameName={game.name}
                 inputLabels={game.inputLabels}
+                lang={lang}
                 activeTab={codeTab}
                 onSelectTab={setCodeTab}
                 onChangeFiles={(next) => {
@@ -2433,7 +2448,15 @@ export default function App() {
                   applyCodeFiles(files);
                 }}
                 onResetDefault={() => {
-                  const preset = activeAlg === 'ga' ? game.defaultBlueprint : game.dqnBlueprint;
+                  const basePreset = activeAlg === 'ga' ? game.defaultBlueprint : game.dqnBlueprint;
+                  const preset = localizeBlueprintFiles(
+                    basePreset,
+                    game.defaultBlueprint.rewardCode,
+                    gameId,
+                    game.name,
+                    game.inputLabels,
+                    lang
+                  );
                   setFiles(preset);
                   setDirty(false);
                   applyCodeFiles(preset);
@@ -2502,7 +2525,14 @@ export default function App() {
         </button>
       </nav>
 
-      <AIGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} initialTab={guideTab} />
+      <AIGuideModal
+        open={guideOpen}
+        onClose={() => setGuideOpen(false)}
+        initialTab={guideTab}
+        lang={lang}
+        neuronStageDone={completedStages.includes('stage-neuron')}
+        onCompleteNeuronStage={() => markStageDone('stage-neuron')}
+      />
       {/* Keep hudTick referenced so linter knows it's intentional */}
       <span className="hidden">{hudTick}</span>
     </div>

@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import Editor from '@monaco-editor/react';
 import { Play, RotateCcw, FileCode2, FileJson, AlertTriangle, CheckCircle2 } from 'lucide-react';
-import { makeDefaultSensorsJs } from '../ai/sandbox';
 import { AIBlueprintFiles } from '../ai/types';
+import { makeLocalizedSensorsJs } from '../games/codeTemplates';
+import { Lang } from '../i18n';
 
 export type CodeTabKey = 'architecture.json' | 'reward.js' | 'agent.js' | 'sensors.js';
 
@@ -10,6 +11,7 @@ interface CodeWorkbenchProps {
   files: AIBlueprintFiles;
   gameName?: string;
   inputLabels?: string[];
+  lang?: Lang;
   activeTab: CodeTabKey;
   onSelectTab: (tab: CodeTabKey) => void;
   onChangeFiles: (files: AIBlueprintFiles) => void;
@@ -25,6 +27,7 @@ export const CodeWorkbench: React.FC<CodeWorkbenchProps> = ({
   files,
   gameName = 'Spiel',
   inputLabels = [],
+  lang = 'de',
   activeTab,
   onSelectTab,
   onChangeFiles,
@@ -43,7 +46,7 @@ export const CodeWorkbench: React.FC<CodeWorkbenchProps> = ({
       : activeTab === 'reward.js'
         ? files.rewardCode
         : activeTab === 'sensors.js'
-          ? (files.sensorsCode ?? makeDefaultSensorsJs(gameName, inputLabels))
+          ? (files.sensorsCode ?? makeLocalizedSensorsJs(gameName, inputLabels, lang))
           : files.agentCode;
 
   const currentLang = activeTab === 'architecture.json' ? 'json' : 'javascript';

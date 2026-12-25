@@ -1,10 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { X, Brain, GitCompare, Award, Eye, Wrench, BookOpen, Globe } from 'lucide-react';
+import { X, Brain, GitCompare, Award, Eye, Wrench, BookOpen, Globe, CheckCircle2 } from 'lucide-react';
+import { Lang } from '../i18n';
 
 interface AIGuideModalProps {
   open: boolean;
   onClose: () => void;
   initialTab?: GuideTab;
+  lang?: Lang;
+  neuronStageDone?: boolean;
+  onCompleteNeuronStage?: () => void;
 }
 
 export type GuideTab =
@@ -17,19 +21,29 @@ export type GuideTab =
   | 'realworld';
 
 /** Interactive 1-neuron sandbox inside the Help Modal so zero-IT beginners feel Weights & Bias! */
-const SingleNeuronDemo: React.FC = () => {
+const SingleNeuronDemo: React.FC<{
+  lang?: Lang;
+  stageDone?: boolean;
+  onCompleteStage?: () => void;
+}> = ({ lang = 'de', stageDone = false, onCompleteStage }) => {
+  const isEn = lang === 'en';
   const [x1, setX1] = useState(1); // Gefahr voraus
   const [x2, setX2] = useState(1); // Apfel voraus
-  const [w1, setW1] = useState(-1.4);
+  const [w1, setW1] = useState(-1.0);
   const [w2, setW2] = useState(0.9);
   const [bias, setBias] = useState(0.1);
   const [focus, setFocus] = useState<'x1' | 'w1' | 'x2' | 'w2' | 'b' | null>(null);
+  const [interactions, setInteractions] = useState(0);
+
+  const touch = () => setInteractions((n) => n + 1);
 
   const term1 = x1 * w1;
   const term2 = x2 * w2;
   const z = term1 + term2 + bias;
   const out = Math.tanh(z);
   const pct = Math.round(((out + 1) / 2) * 100);
+  // Real mini-challenge for Campaign Stage 1: tune weights/bias so when Danger=1 & Apple=1, neuron strongly avoids (out < -0.5)!
+  const challengeMet = interactions >= 1 && x1 === 1 && x2 === 1 && out < -0.5;
 
   const weightColor = (w: number) =>
     Math.abs(w) < 0.05 ? '#64748b' : w > 0 ? '#22d3ee' : '#fb7185';
@@ -232,7 +246,10 @@ const SingleNeuronDemo: React.FC = () => {
           {/* Input Node x1 (clickable!) */}
           <g
             transform="translate(95, 72)"
-            onClick={() => setX1((v) => (v === 1 ? 0 : 1))}
+            onClick={() => {
+              setX1((v) => (v === 1 ? 0 : 1));
+              touch();
+            }}
             className="cursor-pointer"
           >
             <circle
@@ -255,7 +272,10 @@ const SingleNeuronDemo: React.FC = () => {
           {/* Input Node x2 (clickable!) */}
           <g
             transform="translate(95, 168)"
-            onClick={() => setX2((v) => (v === 1 ? 0 : 1))}
+            onClick={() => {
+              setX2((v) => (v === 1 ? 0 : 1));
+              touch();
+            }}
             className="cursor-pointer"
           >
             <circle
@@ -339,7 +359,10 @@ const SingleNeuronDemo: React.FC = () => {
           >
             <span className="text-slate-300">Sensor x₁ (Gefahr voraus)</span>
             <button
-              onClick={() => setX1((v) => (v === 1 ? 0 : 1))}
+              onClick={() => {
+                setX1((v) => (v === 1 ? 0 : 1));
+                touch();
+              }}
               className={`rounded px-2 py-0.5 font-mono text-[11px] font-semibold ${
                 x1 === 1 ? 'bg-rose-500/25 text-rose-300' : 'bg-slate-800 text-slate-400'
               }`}
@@ -364,7 +387,10 @@ const SingleNeuronDemo: React.FC = () => {
               value={w1}
               onFocus={() => setFocus('w1')}
               onBlur={() => setFocus(null)}
-              onChange={(e) => setW1(Number(e.target.value))}
+              onChange={(e) => {
+                setW1(Number(e.target.value));
+                touch();
+              }}
               className="w-full accent-cyan-400"
             />
           </label>
@@ -375,7 +401,10 @@ const SingleNeuronDemo: React.FC = () => {
           >
             <span className="text-slate-300">Sensor x₂ (Apfel voraus)</span>
             <button
-              onClick={() => setX2((v) => (v === 1 ? 0 : 1))}
+              onClick={() => {
+                setX2((v) => (v === 1 ? 0 : 1));
+                touch();
+              }}
               className={`rounded px-2 py-0.5 font-mono text-[11px] font-semibold ${
                 x2 === 1 ? 'bg-emerald-500/25 text-emerald-300' : 'bg-slate-800 text-slate-400'
               }`}
@@ -400,7 +429,10 @@ const SingleNeuronDemo: React.FC = () => {
               value={w2}
               onFocus={() => setFocus('w2')}
               onBlur={() => setFocus(null)}
-              onChange={(e) => setW2(Number(e.target.value))}
+              onChange={(e) => {
+                setW2(Number(e.target.value));
+                touch();
+              }}
               className="w-full accent-cyan-400"
             />
           </label>
@@ -421,7 +453,10 @@ const SingleNeuronDemo: React.FC = () => {
               value={bias}
               onFocus={() => setFocus('b')}
               onBlur={() => setFocus(null)}
-              onChange={(e) => setBias(Number(e.target.value))}
+              onChange={(e) => {
+                setBias(Number(e.target.value));
+                touch();
+              }}
               className="w-full accent-amber-400"
             />
           </label>
@@ -464,6 +499,45 @@ const SingleNeuronDemo: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* Campaign Stage 1 Real Interactive Challenge */}
+      {onCompleteStage && (
+        <div
+          className={`mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-xs ${
+            stageDone
+              ? 'border-emerald-500/40 bg-emerald-950/25 text-emerald-200'
+              : challengeMet
+                ? 'border-amber-400/50 bg-amber-950/25 text-amber-100'
+                : 'border-slate-800 bg-slate-950/70 text-slate-300'
+          }`}
+        >
+          <div className="flex items-center gap-2">
+            <CheckCircle2
+              className={`h-4 w-4 shrink-0 ${
+                stageDone ? 'text-emerald-400' : challengeMet ? 'text-amber-300' : 'text-slate-500'
+              }`}
+            />
+            <span>
+              {stageDone
+                ? isEn
+                  ? 'Campaign Stage 1 completed! You unlocked Stage 2.'
+                  : 'Kampagnen-Stufe 1 abgeschlossen! Stufe 2 ist jetzt freigeschaltet.'
+                : isEn
+                  ? 'Stage 1 Goal: With Danger=1 & Apple=1, adjust the weights/bias so the neuron safely avoids (Output < −0.50).'
+                  : 'Ziel für Stufe 1: Stelle die Gewichte/Bias so ein, dass das Neuron bei Gefahr=1 & Apfel=1 sicher ausweicht (Output < −0,50).'}
+            </span>
+          </div>
+          {!stageDone && (
+            <button
+              onClick={onCompleteStage}
+              disabled={!challengeMet}
+              className="rounded-lg bg-gradient-to-r from-amber-400 to-emerald-400 px-3 py-1 font-mono text-[11px] font-bold text-slate-950 shadow transition hover:from-amber-300 hover:to-emerald-300 disabled:cursor-not-allowed disabled:opacity-35"
+            >
+              {isEn ? '✓ Complete Stage 1' : '✓ Stufe 1 abschließen'}
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 };
@@ -472,6 +546,9 @@ export const AIGuideModal: React.FC<AIGuideModalProps> = ({
   open,
   onClose,
   initialTab = 'basics',
+  lang = 'de',
+  neuronStageDone = false,
+  onCompleteNeuronStage,
 }) => {
   const [tab, setTab] = useState<GuideTab>(initialTab);
 
@@ -599,7 +676,11 @@ export const AIGuideModal: React.FC<AIGuideModalProps> = ({
                 </div>
               </div>
 
-              <SingleNeuronDemo />
+              <SingleNeuronDemo
+                lang={lang}
+                stageDone={neuronStageDone}
+                onCompleteStage={onCompleteNeuronStage}
+              />
 
               <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
                 <h4 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">

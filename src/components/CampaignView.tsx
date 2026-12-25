@@ -54,7 +54,6 @@ export const CampaignView: React.FC<CampaignViewProps> = ({
       actionLabel: isEn ? '🧪 Start Neuron Demo' : '🧪 Neuron-Demo starten',
       isDone: completedStages.includes('stage-neuron'),
       onLaunch: () => {
-        onCompleteStage('stage-neuron');
         onOpenNeuronDemo();
       },
     },
